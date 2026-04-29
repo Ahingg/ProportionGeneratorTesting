@@ -12,7 +12,7 @@ import Vision
 struct ContentView: View {
     @State private var selectedItem: PhotosPickerItem? = nil;
     @State private var selectedImage: UIImage? = nil;
-    @State private var detectedFaces: [FaceData] = [];
+    @State private var detectedFaces: [CleanFaceData] = [];
 //    @State private var faceObservation: [VNFaceObservation] = [];
     @State private var isLoading = false;
     

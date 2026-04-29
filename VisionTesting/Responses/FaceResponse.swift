@@ -8,14 +8,16 @@
 import Foundation
 
 struct LandmarkResponse: Decodable {
-    let faces: [FaceData]
+    let faces: [CleanFaceData]
 }
 
 struct CleanFaceData: Decodable {
     let chin: AnchorPoint
     let nose: AnchorPoint
-    let left_eye: AnchorPoint
-    let right_eye: AnchorPoint
+    let left_eye_top: AnchorPoint
+    let left_eye_bottom: AnchorPoint
+    let right_eye_top: AnchorPoint
+    let right_eye_bottom: AnchorPoint
     let left_jaw: AnchorPoint
     let right_jaw: AnchorPoint
 }

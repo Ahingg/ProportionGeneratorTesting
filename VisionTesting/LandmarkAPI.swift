@@ -9,7 +9,8 @@ import Foundation
 import SwiftUI
 
 class LandmarkAPI {
-    private let serverURL = URL(string: "http://192.168.1.102:8000/detect_faces")!
+    private let serverURL = URL(string: "http://100.99.144.114:8000/detect_faces")!
+//    private let serverURL = URL(string: "http://192.168.1.102:8000/detect_faces")!
     
     func fetchLandmarks(from image: UIImage) async throws -> LandmarkResponse {
         guard let jpegData = image.jpegData(compressionQuality: 0.8) else {
@@ -31,6 +32,15 @@ class LandmarkAPI {
             throw URLError(.badServerResponse)
         }
         
+        if httpResponse.statusCode == 422 {
+            print("API Rejected, image too messy")
+            throw URLError(.cannotDecodeContentData)
+        }
+        else if httpResponse.statusCode != 200 {
+            print("Server Returned ErrorCode \(httpResponse.statusCode)")
+            throw URLError(.badServerResponse)
+        }
+ 
         return try JSONDecoder().decode(LandmarkResponse.self, from: data)
     }
 }
