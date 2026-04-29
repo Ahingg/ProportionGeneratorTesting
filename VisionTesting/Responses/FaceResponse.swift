@@ -13,6 +13,7 @@ struct LandmarkResponse: Decodable {
 
 struct CleanFaceData: Decodable {
     let chin: AnchorPoint
+    let mouth: AnchorPoint
     let nose: AnchorPoint
     let left_eye_top: AnchorPoint
     let left_eye_bottom: AnchorPoint

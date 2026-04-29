@@ -32,6 +32,7 @@ struct FaceLandmarkOverlay: View {
             
             for observation in observations {
                 drawAnchor(observation.chin, color: .red, in: &context)
+                drawAnchor(observation.mouth, color: .blue, in: &context)
                 drawAnchor(observation.nose, color: .orange, in: &context)
                 drawAnchor(observation.left_eye_top, color: .green, in: &context)
                 drawAnchor(observation.left_eye_bottom, color: .green, in: &context)
