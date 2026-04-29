@@ -23,70 +23,72 @@ struct FaceLandmarkOverlay: View {
             let offsetX = (size.width - imageSize.width * scale) / 2
             let offsetY = (size.height - imageSize.height * scale) / 2
             
-            func drawAnchor(_ point: AnchorPoint, color: Color, in context: inout GraphicsContext) {
-                let x  = point.x * scale + offsetX
-                let y  = point.y * scale + offsetY
-                let rect = CGRect(x: x-2, y: y-2, width: 6, height: 6)
+            let makeCGPoint = { (p: AnchorPoint) -> CGPoint in
+                CGPoint(x: p.x * scale + offsetX, y: p.y * scale + offsetY)
+            }
+            
+            let distance = { (p1: CGPoint, p2: CGPoint) -> CGFloat in
+                hypot(p1.x - p2.x, p1.y - p2.y)
+            }
+            
+            func drawAnchor(_ point: CGPoint, color: Color, in context: inout GraphicsContext) {
+                let rect = CGRect(x: point.x, y: point.y, width: 6, height: 6)
                 context.fill(Path(ellipseIn: rect), with: .color(color))
             }
             
             for observation in observations {
-                drawAnchor(observation.chin, color: .red, in: &context)
-                drawAnchor(observation.mouth, color: .blue, in: &context)
-                drawAnchor(observation.nose, color: .orange, in: &context)
-                drawAnchor(observation.left_eye_top, color: .green, in: &context)
-                drawAnchor(observation.left_eye_bottom, color: .green, in: &context)
-                drawAnchor(observation.right_eye_top, color: .green, in: &context)
-                drawAnchor(observation.right_eye_bottom, color: .green, in: &context)
-                drawAnchor(observation.left_jaw, color: .blue, in: &context)
-                drawAnchor(observation.right_jaw, color: .blue, in: &context)
+                let chin = makeCGPoint(observation.chin)
+                let mouth = makeCGPoint(observation.mouth)
+                let left_eye_bottom = makeCGPoint(observation.left_eye_bottom)
+                let left_eye_top = makeCGPoint(observation.left_eye_top)
+                let right_eye_bottom = makeCGPoint(observation.right_eye_bottom)
+                let right_eye_top = makeCGPoint(observation.right_eye_top)
+                let right_jaw = makeCGPoint(observation.right_jaw)
+                let left_jaw = makeCGPoint(observation.left_jaw)
                 
-//                let boundingBox = observation.boundingBox
-//                let rect = CGRect (x: boundingBox.origin.x * displaySize.width + offsetX,
-//                                   y: (1 - boundingBox.origin.y - boundingBox.height) * displaySize.height + offsetY,
-//                                   width: boundingBox.width * displaySize.width,
-//                                   height: boundingBox.height * displaySize.height)
-//                
-//                var boxPath = Path()
-//                boxPath.addRect(rect)
-//                context.stroke(boxPath, with: .color(.red), lineWidth: 2)
-//                
-//                if let landmarks = observation.landmarks {
-//                    drawLandmarkRegion(landmarks.nose, in: rect, context: &context, color: .blue)
-//                    drawLandmarkRegion(landmarks.faceContour, in: rect, context: &context, color: .blue)
-//                    drawLandmarkRegion(landmarks.leftEye, in: rect, context: &context, color: .blue)
-//                    drawLandmarkRegion(landmarks.rightEye, in: rect, context: &context, color: .blue)
-//                    drawLandmarkRegion(landmarks.outerLips, in: rect, context: &context, color: .orange)
-//                }
+                drawAnchor(chin, color: .green, in: &context)
+                drawAnchor(mouth, color: .blue, in: &context)
+                
+                let leftEyeCenter = CGPoint(x: (left_eye_top.x + left_eye_bottom.x) / 2,
+                                            y: (left_eye_top.y + left_eye_bottom.y) / 2)
+                drawAnchor(leftEyeCenter, color: .red, in: &context)
+                let rightEyeCenter = CGPoint(x: (right_eye_top.x + right_eye_bottom.x) / 2,
+                                             y: (right_eye_top.y + right_eye_bottom.y) / 2)
+                drawAnchor(rightEyeCenter, color: .red, in: &context)
+                let eyeMidPoint = CGPoint(x: (leftEyeCenter.x + rightEyeCenter.x) / 2, y: (leftEyeCenter.y + rightEyeCenter.y) / 2)
+                drawAnchor(eyeMidPoint, color: .red, in: &context)
+                
+                drawAnchor(left_jaw, color: .blue, in: &context)
+                drawAnchor(right_jaw, color: .blue, in: &context)
+                
+                let jawWidth = distance(left_jaw, right_jaw)
+                let faceHeight = chin.y - eyeMidPoint.y
+                let radius = (jawWidth * 1.40) / 2;
+                
+                // this part is to handle the angle of the head rotation, so the circle position can follow according to the distance ratio between the jaw and the eye point.
+                
+                let leftDist = leftEyeCenter.x - left_jaw.x
+                print("leftDist: \(leftDist)")
+                let rightDist = right_jaw.x - rightEyeCenter.x
+                print("rightDist: \(rightDist)")
+                let yawShift = ((rightDist - leftDist) / (rightDist + leftDist)) * (radius * 0.4)
+                print("yawShift: \(yawShift)")
+                let circleX  = eyeMidPoint.x + yawShift
+                
+                // this part is to handle the style characteristic where could affect the distance from the eye to the chin / jaw, vertically (for example eyes can be larger and closer to mouth in anime style)
+                
+                let styleRatio = faceHeight / jawWidth
+                let yOffsetMul = max(0.15, 0.8 - (styleRatio * 0.4))
+                let circleY = eyeMidPoint.y - (radius * yOffsetMul)
+                
+                let circlePivot = CGPoint(x: circleX, y: circleY)
+                var circlePath = Path()
+                circlePath.addArc(center: circlePivot, radius: radius, startAngle: .zero, endAngle: .degrees(360), clockwise: false)
+                context.stroke(circlePath, with: .color(.red), lineWidth: 2)
+                
             }
             
         }
     }
-    
-//    private func drawLandmarkRegion(_ region: VNFaceLandmarkRegion2D?, in boundingBox: CGRect, context: inout GraphicsContext, color: Color) {
-//        guard let region = region else {return}
-//        
-//        var path = Path()
-//        let points = region.normalizedPoints
-//        
-//        for (index, point) in points.enumerated() {
-//            let x = boundingBox.origin.x + point.x * boundingBox.width
-//            let y = boundingBox.origin.y + (1.0 - point.y) * boundingBox.height
-//            
-//            let cgPoint = CGPoint(x: x, y: y)
-//            
-//            if index == 0 {
-//                path.move(to: cgPoint)
-//            }
-//            else {
-//                path.addLine(to: cgPoint)
-//            }
-//            
-//            let pointRect = CGRect(x: x-1.5, y: y-1.5, width: 3, height: 3)
-//            context.fill(Path(ellipseIn: pointRect), with: .color(color))
-//        }
-//        
-//        context.stroke(path, with: .color(color), lineWidth: 1.5)
-//    }
 }
 
