@@ -15,6 +15,8 @@ struct CleanFaceData: Decodable {
     let chin: AnchorPoint
     let mouth: AnchorPoint
     let nose: AnchorPoint
+    let left_side: AnchorPoint
+    let right_side: AnchorPoint
     let left_eye_top: AnchorPoint
     let left_eye_bottom: AnchorPoint
     let right_eye_top: AnchorPoint

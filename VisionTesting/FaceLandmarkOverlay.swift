@@ -27,10 +27,6 @@ struct FaceLandmarkOverlay: View {
                 CGPoint(x: p.x * scale + offsetX, y: p.y * scale + offsetY)
             }
             
-            let distance = { (p1: CGPoint, p2: CGPoint) -> CGFloat in
-                hypot(p1.x - p2.x, p1.y - p2.y)
-            }
-            
             func drawAnchor(_ point: CGPoint, color: Color, in context: inout GraphicsContext) {
                 let rect = CGRect(x: point.x, y: point.y, width: 6, height: 6)
                 context.fill(Path(ellipseIn: rect), with: .color(color))
@@ -38,53 +34,69 @@ struct FaceLandmarkOverlay: View {
             
             for observation in observations {
                 let chin = makeCGPoint(observation.chin)
+                let nose = makeCGPoint(observation.nose)
                 let mouth = makeCGPoint(observation.mouth)
                 let left_eye_bottom = makeCGPoint(observation.left_eye_bottom)
                 let left_eye_top = makeCGPoint(observation.left_eye_top)
                 let right_eye_bottom = makeCGPoint(observation.right_eye_bottom)
                 let right_eye_top = makeCGPoint(observation.right_eye_top)
-                let right_jaw = makeCGPoint(observation.right_jaw)
-                let left_jaw = makeCGPoint(observation.left_jaw)
+                
+                let left_side = makeCGPoint(observation.left_side)
+                let right_side = makeCGPoint(observation.right_side)
                 
                 drawAnchor(chin, color: .green, in: &context)
                 drawAnchor(mouth, color: .blue, in: &context)
                 
-                let leftEyeCenter = CGPoint(x: (left_eye_top.x + left_eye_bottom.x) / 2,
-                                            y: (left_eye_top.y + left_eye_bottom.y) / 2)
-                drawAnchor(leftEyeCenter, color: .red, in: &context)
-                let rightEyeCenter = CGPoint(x: (right_eye_top.x + right_eye_bottom.x) / 2,
-                                             y: (right_eye_top.y + right_eye_bottom.y) / 2)
-                drawAnchor(rightEyeCenter, color: .red, in: &context)
+                let leftEyeCenter = CGPoint(x: (left_eye_top.x + left_eye_bottom.x) / 2, y: (left_eye_top.y + left_eye_bottom.y) / 2)
+                let rightEyeCenter = CGPoint(x: (right_eye_top.x + right_eye_bottom.x) / 2, y: (right_eye_top.y + right_eye_bottom.y) / 2)
                 let eyeMidPoint = CGPoint(x: (leftEyeCenter.x + rightEyeCenter.x) / 2, y: (leftEyeCenter.y + rightEyeCenter.y) / 2)
-                drawAnchor(eyeMidPoint, color: .red, in: &context)
                 
-                drawAnchor(left_jaw, color: .blue, in: &context)
-                drawAnchor(right_jaw, color: .blue, in: &context)
+                let leftDist = abs(left_side.x - eyeMidPoint.x)
+                let rightDist = abs(right_side.x - eyeMidPoint.x)
                 
-                let jawWidth = distance(left_jaw, right_jaw)
-                let faceHeight = chin.y - eyeMidPoint.y
-                let radius = (jawWidth * 1.40) / 2;
+                let rearSilhouette = leftDist > rightDist ? left_side : right_side
+                let frontSilhouette = leftDist > rightDist ? right_side : left_side
                 
-                // this part is to handle the angle of the head rotation, so the circle position can follow according to the distance ratio between the jaw and the eye point.
+                var lateralDX = rearSilhouette.x - frontSilhouette.x
+                var lateralDY = rearSilhouette.y - frontSilhouette.y
                 
-                let leftDist = leftEyeCenter.x - left_jaw.x
-                print("leftDist: \(leftDist)")
-                let rightDist = right_jaw.x - rightEyeCenter.x
-                print("rightDist: \(rightDist)")
-                let yawShift = ((rightDist - leftDist) / (rightDist + leftDist)) * (radius * 0.4)
-                print("yawShift: \(yawShift)")
-                let circleX  = eyeMidPoint.x + yawShift
+                let lateralLen = hypot(lateralDX, lateralDY)
+                if lateralLen > 0 {
+                    lateralDX /= lateralLen
+                    lateralDY /= lateralLen
+                }
                 
-                // this part is to handle the style characteristic where could affect the distance from the eye to the chin / jaw, vertically (for example eyes can be larger and closer to mouth in anime style)
+                // the larger it is, the more non-forward face it is. itisitisitisis
+                let maxDist = max(leftDist, rightDist)
+                let minDist = min(leftDist, rightDist)
+                let yawIntensity = maxDist > 0 ? 1.0 - (minDist / maxDist) : 0
                 
-                let styleRatio = faceHeight / jawWidth
-                let yOffsetMul = max(0.15, 0.8 - (styleRatio * 0.4))
-                let circleY = eyeMidPoint.y - (radius * yOffsetMul)
+                let cfh = abs(chin.y - eyeMidPoint.y)
+                let verticalRadius = cfh * 0.80
+                let horizontalRadius = maxDist * 1.15
+                let cranialRadius = (verticalRadius + horizontalRadius) / 2;
                 
-                let circlePivot = CGPoint(x: circleX, y: circleY)
-                var circlePath = Path()
-                circlePath.addArc(center: circlePivot, radius: radius, startAngle: .zero, endAngle: .degrees(360), clockwise: false)
-                context.stroke(circlePath, with: .color(.red), lineWidth: 2)
+                let expectedNoseY = (eyeMidPoint.y + chin.y) / 2
+                let pitchCorrection = (expectedNoseY - nose.y) * 0.25
+                
+                let verticalLift = cranialRadius * 0.45
+                let lateralOffset = cranialRadius * yawIntensity * 0.9
+                
+                let cranialCenter = CGPoint(
+                    x: eyeMidPoint.x + (lateralDX * lateralOffset),
+                    y: eyeMidPoint.y - verticalLift + pitchCorrection + (lateralDY * lateralOffset)
+                )
+                var cranialPath = Path()
+                cranialPath.addArc(center: cranialCenter, radius: cranialRadius, startAngle: .zero, endAngle: .degrees(360), clockwise: false)
+                context.stroke(cranialPath, with: .color(.red), lineWidth: 2)
+                
+                var midLine = Path()
+                midLine.move(to: eyeMidPoint)
+                midLine.addLine(to: cranialCenter)
+                context.stroke(midLine, with: .color(.yellow), lineWidth: 2)
+                
+                drawAnchor(left_side, color: .yellow, in: &context)
+                drawAnchor(right_side, color: .yellow, in: &context)
                 
             }
             
